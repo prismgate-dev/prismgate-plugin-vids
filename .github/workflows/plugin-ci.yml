@@ -1,0 +1,110 @@
+name: Plugin CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate manifest, package.json, syntax & security rules
+        run: |
+          node --input-type=module -e '
+          import fs from "node:fs";
+          import path from "node:path";
+          import { spawnSync } from "node:child_process";
+
+          const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          const manifest = JSON.parse(fs.readFileSync("prism-plugin.json", "utf8"));
+
+          if (typeof manifest.id !== "string" || !/^[a-z][a-z0-9-]{1,62}$/.test(manifest.id)) {
+            throw new Error(`Invalid manifest.id: ${manifest.id}`);
+          }
+          if (typeof manifest.version !== "string" || !/^\d+\.\d+\.\d+$/.test(manifest.version)) {
+            throw new Error(`Invalid manifest.version: ${manifest.version}`);
+          }
+          if (pkg.version !== manifest.version) {
+            throw new Error(`Version mismatch: package.json (${pkg.version}) !== prism-plugin.json (${manifest.version})`);
+          }
+          if (manifest.protocolVersion !== 1) {
+            throw new Error(`Unsupported protocolVersion: ${manifest.protocolVersion}`);
+          }
+          if (!["./prism-plugin.json", "prism-plugin.json"].includes(pkg.prismGate?.manifest)) {
+            throw new Error(`Invalid package.json prismGate.manifest: ${pkg.prismGate?.manifest}`);
+          }
+          if (!Array.isArray(pkg.files) || !pkg.files.length) {
+            throw new Error("package.json files must be a non-empty array");
+          }
+          for (const rel of pkg.files) {
+            if (!fs.existsSync(rel)) throw new Error(`Declared file missing: ${rel}`);
+          }
+
+          if (fs.existsSync("icon.svg")) {
+            const svg = fs.readFileSync("icon.svg", "utf8").trim();
+            if (!svg || Buffer.byteLength(svg, "utf8") > 16384) {
+              throw new Error("icon.svg must be non-empty and <= 16 KiB");
+            }
+            if (!/^(?:<\?xml[^>]*\?>\s*)?<svg\b[\s\S]*<\/svg>$/i.test(svg)) {
+              throw new Error("icon.svg must be valid pure SVG");
+            }
+            if (/<script\b|<foreignObject\b|<iframe\b|<object\b|<embed\b|\bon[a-z]+\s*=|javascript:|data:|(?:xlink:)?href\s*=\s*["'\'']?\s*(?:https?:|\/\/|javascript:)/i.test(svg)) {
+              throw new Error("icon.svg contains forbidden script/event/external href");
+            }
+          }
+
+          const codeFiles = pkg.files.filter((f) => /\.(?:mjs|js|cjs)$/i.test(f));
+          const hasCliPerm = Array.isArray(manifest.permissions?.cli) && manifest.permissions.cli.length > 0;
+          for (const file of codeFiles) {
+            const check = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+            if (check.status !== 0) {
+              throw new Error(`Syntax check failed for ${file}:\n${check.stderr}`);
+            }
+            const src = fs.readFileSync(file, "utf8");
+            if (/(?:^|[^\w$.])eval\s*\(/.test(src)) {
+              throw new Error(`Forbidden eval() detected in ${file}`);
+            }
+            if (/\bnew\s+Function\b/.test(src)) {
+              throw new Error(`Forbidden new Function() detected in ${file}`);
+            }
+            if (/(?:from\s*|import\s*\(\s*|require\s*\(\s*)["'\''`](?:node:)?(?:vm|worker_threads)["'\''`]/.test(src)) {
+              throw new Error(`Forbidden vm/worker_threads import in ${file}`);
+            }
+            if (!hasCliPerm && /(?:from\s*|import\s*\(\s*|require\s*\(\s*)["'\''`](?:node:)?child_process["'\''`]/.test(src)) {
+              console.log(`::warning file=${file}::child_process imported without permissions.cli declaration`);
+            }
+          }
+
+          console.log(`Plugin CI validation passed: ${manifest.id}@${manifest.version} (${codeFiles.length} code files checked)`);
+          '
+
+      - name: Notify plugin-registry on main push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          REGISTRY_DISPATCH_TOKEN: ${{ secrets.REGISTRY_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "${REGISTRY_DISPATCH_TOKEN:-}" ]; then
+            echo "REGISTRY_DISPATCH_TOKEN is not configured; skipping instant dispatch (15-min registry cron will pick up updates)."
+            exit 0
+          fi
+          curl -fsS -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${REGISTRY_DISPATCH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/prismgate-dev/plugin-registry/dispatches \
+            -d "{\"event_type\":\"plugin-updated\",\"client_payload\":{\"repository\":\"${GITHUB_REPOSITORY}\",\"sha\":\"${GITHUB_SHA}\"}}" \
+            && echo "Dispatched plugin-updated event to prismgate-dev/plugin-registry." \
+            || echo "::warning::Registry dispatch failed; 15-min registry cron will pick up updates."
