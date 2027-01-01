@@ -4,6 +4,16 @@ import plugin from './index.mjs';
 
 const spec = plugin({ webProvider: options => options });
 
+test('配置读取优先 ctx.config.get，并兼容旧 store', async () => {
+  const provider = plugin({ webProvider: options => options, buildCookieHeader: () => '', buildSapisidAuth: () => '' });
+  let usedConfig = false;
+  await assert.rejects(() => provider.execute({
+    config: { get: () => { usedConfig = true; return {}; } },
+    store: { read: () => { throw Error('不应回退到旧 store 配置'); } },
+  }, { kind: 'image', model: 'vids-image', body: { prompt: 'test' }, account: { profileId: 'p', session: {} } }), /文档编辑页/);
+  assert.equal(usedConfig, true);
+});
+
 test('按类别仅返回有有效剩余配额的 live 模型', async () => {
   const quotas = ['图片', '视频', '语音', '音乐'].map((label, i) => ({ label, remaining: [1, 0, 2, 3][i], total: 2 }));
   const models = await spec.discoverModels.call({ readAccountInfo: async () => ({ quotas }) }, {}, {});

@@ -10,6 +10,17 @@ import { randomUUID } from 'node:crypto';
  * - 视频生成 (vids-video, feature 374)：支持同步/异步操作编号提交与轮询。
  */
 const WEB_URL = 'https://docs.google.com/videos/';
+
+function asConfig(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+}
+
+function pluginConfig(ctx) {
+  return asConfig(ctx?.config?.get?.())
+    || asConfig(ctx?.store?.read?.('plugin-config/vids'))
+    || asConfig(ctx?.store?.read?.('ext-config/vids'))
+    || {};
+}
 const DOCS_ORIGIN = 'https://docs.google.com';
 const GENAI_ORIGIN = 'https://appsgenaiserver-pa.clients6.google.com';
 const MIME_TYPE = 'application/vnd.google-apps.flix';
@@ -383,6 +394,7 @@ export default ({ webProvider, buildCookieHeader, buildSapisidAuth }) =>
       ].filter((_, i) => quotas.has(['图片', '视频', '语音', '音乐'][i])).map(m => ({ ...m, source: 'live' }));
     },
     async execute(ctx, { kind, model, body, account, profileId, saveSession, task, remote }) {
+      pluginConfig(ctx);
       const pid = profileId || account?.profileId || '';
       const session = account?.session || {};
       const cookieHeader = buildCookieHeader(session.cookies || []);
