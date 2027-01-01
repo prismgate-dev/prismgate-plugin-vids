@@ -1,6 +1,6 @@
 {
   "id": "vids",
-  "version": "1.1.1",
+  "version": "1.1.3",
   "protocolVersion": 1,
   "name": "Vids",
   "family": "Google",
@@ -33,5 +33,16 @@
     "speech",
     "music"
   ],
+  "permissions": {
+    "network": [
+      "docs.google.com",
+      "appsgenaiserver-pa.clients6.google.com",
+      "*.googleusercontent.com",
+      "contribution-rt.usercontent.google.com",
+      "storage.googleapis.com"
+    ],
+    "browser": true,
+    "filesystem": "none"
+  },
   "entry": "index.mjs"
 }
