@@ -698,6 +698,10 @@ export default ({ webProvider, buildCookieHeader, buildSapisidAuth }) =>
       const gr = await genaiRequest('POST', '/v1/genai/generate', payload, 120000);
       if (!gr.ok) {
         const detail = parseUpstreamError(gr.text);
+        if (gr.status === 429 || (gr.status !== 401 && gr.status !== 403 && /RESOURCE_EXHAUSTED|quota[_ -]?(?:exceeded|exhausted)|rate[_ -]?limit/i.test(detail + ' ' + gr.text))) {
+          return { status: 429, retryable: true, cooldownScope: 'model', retryAfterMs: 300000,
+            body: { code: 'RATE_LIMITED', retryable: true, error: 'Vids 当前账号该模态配额或频率受限，将自动切换其他可用账号' } };
+        }
         return {
           status: gr.status,
           body: { error: `Google Vids 生成失败 HTTP ${gr.status}${detail ? ` (${detail})` : ''}` },
