@@ -380,7 +380,7 @@ export default ({ webProvider, buildCookieHeader, buildSapisidAuth }) =>
         { id: 'vids-video', category: 'video' },
         { id: 'vids-speech', category: 'speech' },
         { id: 'vids-music', category: 'music' },
-      ].filter((_, i) => quotas.has(['图片', '视频', '语音', '音乐'][i])).map(m => ({ ...m, source: 'capability' }));
+      ].filter((_, i) => quotas.has(['图片', '视频', '语音', '音乐'][i])).map(m => ({ ...m, source: 'live' }));
     },
     async execute(ctx, { kind, model, body, account, profileId, saveSession, task, remote }) {
       const pid = profileId || account?.profileId || '';
