@@ -204,6 +204,57 @@ function normalizeAudioMime(mime) {
   return clean;
 }
 
+// 网页桥沿用生成账号的会话。只接受已声明的产物域名，不将会话交给上游任意链接。
+function isMediaOrigin(url) {
+  try {
+    const { protocol, hostname, username, password, port } = new URL(url);
+    return protocol === 'https:' && !username && !password && !port &&
+      (hostname.endsWith('.googleusercontent.com') ||
+       hostname === 'contribution-rt.usercontent.google.com' || hostname === 'storage.googleapis.com');
+  } catch { return false; }
+}
+
+function visualMime(bytes, video) {
+  if (bytes.length < 12) return '';
+  if (video) {
+    if (bytes.toString('ascii', 4, 8) === 'ftyp') return 'video/mp4';
+    if (bytes.readUInt32BE(0) === 0x1a45dfa3) return 'video/webm';
+    return '';
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.toString('hex', 0, 8) === '89504e470d0a1a0a') return 'image/png';
+  if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return '';
+}
+
+async function fetchVisuals(ctx, pid, urls, video) {
+  const failed = (code, error) => ({ status: 200, state: 'failed', body: { status: 'failed', code, error } });
+  const unavailable = () => failed('VIDS_MEDIA_UNAVAILABLE', 'Vids 已生成，但未能取回有效文件。请在原文档核对，未自动重新生成。');
+  if (!pid || !ctx.webFetch || !urls.every(isMediaOrigin)) return unavailable();
+  // 64 MiB RPC 上限包含 base64 膨胀和 JSON 信封，单张图片另受宿主 32 MiB 限制。
+  let remaining = 47 * 1024 * 1024;
+  const files = [];
+  for (const url of urls) {
+    try {
+      const res = await ctx.webFetch(pid, url, {
+        method: 'GET', redirect: 'follow', headers: { Referer: DOCS_ORIGIN + '/' },
+      });
+      if (res.status !== 200 || (res.url && !isMediaOrigin(res.url))) return unavailable();
+      const bytes = res.buffer();
+      if (bytes.length > remaining || (!video && bytes.length > 32 * 1024 * 1024))
+        return failed('VIDS_MEDIA_TOO_LARGE', 'Vids 已生成，文件超过本地传输限制，请在原文档下载。');
+      const mime = visualMime(bytes, video);
+      if (!mime) return unavailable();
+      remaining -= bytes.length;
+      files.push('data:' + mime + ';base64,' + bytes.toString('base64'));
+    } catch { return unavailable(); }
+  }
+  return {
+    status: 200, state: 'succeeded',
+    body: { status: 'succeeded', images: video ? [] : files, videos: video ? files : [], audios: [] },
+  };
+}
+
 function walkUrls(node, found = { images: [], videos: [], audios: [], _seen: new Set() }) {
   if (!node || typeof node !== 'object') return found;
   if (!found._seen) found._seen = new Set();
@@ -602,6 +653,7 @@ export default ({ webProvider, buildCookieHeader, buildSapisidAuth }) =>
         if (!expected.length) {
           return { status: 200, state: 'failed', body: { status: 'failed', error: 'Vids 未返回可用媒体' } };
         }
+        if (!isMusic && !isSpeech) return fetchVisuals(ctx, pid, expected, isVideo);
         if (isSpeech && media.audios.length) {
           const dl = await downloadMedia(media.audios[0].url, media.audios[0].mime);
           if (dl.ok) {
