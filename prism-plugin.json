@@ -1,6 +1,6 @@
 {
   "id": "vids",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "protocolVersion": 1,
   "name": "Vids",
   "family": "Google",
@@ -13,6 +13,19 @@
     "vids-image 与 vids-video 需具备对应 Google AI Pro / Workspace 权限。"
   ],
   "accountDriver": "web",
+  "accountPrompt": {
+    "title": "添加 Google 账号",
+    "identifierLabel": "Google 邮箱（可选备注）",
+    "identifierPlaceholder": "name@gmail.com",
+    "syncLabel": "已登录，同步中…"
+  },
+  "identityMissingHint": "未识别当前 Google 邮箱",
+  "mediaHosts": [
+    "*.googleusercontent.com",
+    "contribution-rt.usercontent.google.com",
+    "*.google.com",
+    "storage.googleapis.com"
+  ],
   "adapter": "vids",
   "capabilities": [
     "image",

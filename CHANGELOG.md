@@ -1,5 +1,9 @@
 # 更新日志
 
+## 1.1.1
+
+- 清单声明 `mediaHosts`、`accountPrompt` 与 `identityMissingHint`，供宿主鉴权预览与 Google 登录引导使用。
+
 ## 1.1.0
 
 - 配置读取优先使用 `ctx.config.get()`，并兼容旧的 `ctx.store`。
