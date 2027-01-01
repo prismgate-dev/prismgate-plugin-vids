@@ -1,5 +1,9 @@
 # 更新日志
 
+## 1.1.2
+
+- 声明最小 `permissions`：网页会话所需网络名单、浏览器能力，文件系统为 `none`。
+
 ## 1.1.1
 
 - 清单声明 `mediaHosts`、`accountPrompt` 与 `identityMissingHint`，供宿主鉴权预览与 Google 登录引导使用。
