@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import plugin from './index.mjs';
 
-const spec = plugin({ webProvider: x => x, buildCookieHeader: () => '', buildSapisidAuth: () => '' });
+const spec = plugin({ webProvider: x => x, buildCookieHeader: () => '' });
 const image = 'https://lh7-us.googleusercontent.com/test=w1344-h756';
 const video = 'https://contribution-rt.usercontent.google.com/download?c=test';
 const jpeg = Buffer.from('ffd8ffe000104a46494600010100', 'hex');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import plugin from './index.mjs';
-const spec = plugin({ webProvider: x => x, buildCookieHeader: () => '', buildSapisidAuth: () => '' });
+const spec = plugin({ webProvider: x => x, buildCookieHeader: () => '' });
 const run = (status, text) => spec.execute({ webFetch: async () => ({ ok: false, status, text: () => text }) }, { kind: 'image', model: 'vids-image', body: { prompt: 'test' }, account: { profileId: 'p', session: { apiKey: 'key', serverToken: 'token', docId: 'id', flags: {} } } });
 test('生成请求的限流返回模型冷却契约，认证及其他错误不切换', async () => {
   for (const [status, text] of [[429, ''], [400, '[8,"",[]]']]) {

@@ -1,5 +1,10 @@
 # 更新日志
 
+## 1.1.4
+
+- 移除对宿主 `googleIdentity` 与工厂注入 `buildSapisidAuth` 的依赖，改为插件内自包含 `google-web.mjs`，并通过 `pageIdentity` 识别当前 Google 账号。
+- 网络权限名单补充 `accounts.google.com`，与页面身份识别所用的 Google 账号控件来源一致。
+
 ## 1.1.3
 
 - 图片和视频改由原账号通过网页桥取回并检查文件头，交由宿主保存。授权失效、格式不符或超出传输上限时明确提示，不重提生成请求。

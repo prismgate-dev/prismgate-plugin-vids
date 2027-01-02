@@ -1,11 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import plugin from './index.mjs';
+import { buildSapisidAuth, currentGoogleIdentity } from './google-web.mjs';
 
 const spec = plugin({ webProvider: options => options });
 
+test('网页身份与 SAPISID 签名由插件自包含模块提供', () => {
+  assert.equal(spec.googleIdentity, undefined);
+  assert.equal(spec.pageIdentity, currentGoogleIdentity);
+  const auth = buildSapisidAuth([{ name: 'SAPISID', value: 'token' }], 'https://docs.google.com');
+  assert.match(auth, /^SAPISIDHASH \d+_[0-9a-f]{40}$/);
+});
+
 test('配置读取优先 ctx.config.get，并兼容旧 store', async () => {
-  const provider = plugin({ webProvider: options => options, buildCookieHeader: () => '', buildSapisidAuth: () => '' });
+  const provider = plugin({ webProvider: options => options, buildCookieHeader: () => '' });
   let usedConfig = false;
   await assert.rejects(() => provider.execute({
     config: { get: () => { usedConfig = true; return {}; } },

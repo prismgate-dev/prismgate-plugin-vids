@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { buildSapisidAuth, currentGoogleIdentity } from './google-web.mjs';
 
 /**
  * Google Vids 纯 Node 原生网页协议插件（对照 TheSmallHanCat/vids2api 1:1 协议还原）。
@@ -349,11 +350,11 @@ const DETECT_EDITOR_URL_SCRIPT = `(() => {
   return '';
 })()`;
 
-export default ({ webProvider, buildCookieHeader, buildSapisidAuth }) =>
+export default ({ webProvider, buildCookieHeader }) =>
   webProvider({
     id: 'vids',
     webUrl: WEB_URL,
-    googleIdentity: true,
+    pageIdentity: currentGoogleIdentity,
     async readAccountInfo(ctx, { profileId, session }) {
       let { apiKey, serverToken, editorUrl } = session;
       if (!apiKey || !serverToken) {
